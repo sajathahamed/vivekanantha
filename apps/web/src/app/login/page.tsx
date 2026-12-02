@@ -18,8 +18,8 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
     setFormError(null);
-    const supabase = createClient();
     try {
+      const supabase = createClient();
       if (password.length < 8) throw new Error("Use a password of at least 8 characters.");
       if (mode === "sign-up") {
         if (fullName.trim().length < 2) throw new Error("Enter your full name.");

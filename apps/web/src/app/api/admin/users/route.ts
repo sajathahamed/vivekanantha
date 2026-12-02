@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { supabaseUrl } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 const ALLOWED = ["admin", "accountant", "teacher", "attendance_staff", "parent"] as const;
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+  const admin = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data, error } = await admin.auth.admin.createUser({
