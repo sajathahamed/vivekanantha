@@ -1,3 +1,30 @@
+-- New accounts can sign in immediately. No confirmation email.
+create or replace function public.confirm_auth_user_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = auth, public
+as $$
+begin
+  if new.email_confirmed_at is null then
+    new.email_confirmed_at := now();
+  end if;
+  new.confirmation_token := '';
+  return new;
+end;
+$$;
+
+drop trigger if exists confirm_auth_user_email on auth.users;
+create trigger confirm_auth_user_email
+  before insert on auth.users
+  for each row
+  execute function public.confirm_auth_user_email();
+
+update auth.users
+set email_confirmed_at = coalesce(email_confirmed_at, now()),
+    confirmation_token = ''
+where email_confirmed_at is null;
+
 -- Attach logins that were created before the profile trigger existed.
 -- The first account with no Super Admin yet becomes Super Admin.
 -- Later accounts without a profile become parents until a Super Admin changes the role.

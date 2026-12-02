@@ -30,18 +30,14 @@ export default function LoginPage() {
         });
         if (error) throw error;
         if (!data.session) {
-          const message = "Account created. Open the confirmation email, then sign in. The first confirmed user becomes Super Admin. You do not pick a role here.";
-          setFormError(message);
-          toast.success(message);
-          setMode("sign-in");
-          setLoading(false);
-          return;
+          const signedIn = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+          if (signedIn.error) throw signedIn.error;
         }
       } else {
         const { error } = await Promise.race([
           supabase.auth.signInWithPassword({ email: email.trim(), password }),
           new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error("Sign-in did not finish. Confirm this email under Supabase Authentication → Users, then try again.")), 20000);
+            setTimeout(() => reject(new Error("Sign-in did not finish. Check the connection and try again.")), 20000);
           }),
         ]);
         if (error) throw error;
@@ -68,7 +64,7 @@ export default function LoginPage() {
         <form onSubmit={(event) => void onSubmit(event)} className="w-full max-w-md space-y-4">
           <div>
             <h2 className="text-2xl font-semibold">{mode === "sign-in" ? "Sign in" : "Create the institute account"}</h2>
-            <p className="mt-1 text-sm text-slate-500">Roles are created by the database. The first confirmed account is Super Admin. Later staff are added from Users.</p>
+            <p className="mt-1 text-sm text-slate-500">Create the account and you are signed in. The first account is Super Admin. No email confirmation.</p>
           </div>
           {formError ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{formError}</p> : null}
           {mode === "sign-up" ? (
@@ -90,7 +86,7 @@ export default function LoginPage() {
             className="text-sm text-indigo-700"
             onClick={() => setMode(mode === "sign-in" ? "sign-up" : "sign-in")}
           >
-            {mode === "sign-in" ? "First time? Create the Super Admin account" : "Already confirmed? Sign in"}
+            {mode === "sign-in" ? "First time? Create the Super Admin account" : "Already have an account? Sign in"}
           </button>
         </form>
       </section>
@@ -101,7 +97,7 @@ export default function LoginPage() {
 function friendlyAuthError(message: string) {
   const lower = message.toLowerCase();
   if (lower.includes("email not confirmed")) {
-    return "This email is not confirmed yet. Open the confirmation link, or in Supabase open Authentication → Users and confirm the account. A role is assigned after that.";
+    return "Supabase is still blocking this login until the account is marked confirmed. In the SQL editor, run supabase/migrations/20261202120000_backfill_profiles.sql, then sign in again. No email link is required.";
   }
   if (lower.includes("invalid login")) {
     return "Email or password does not match. If this is a new account, confirm the email first.";
