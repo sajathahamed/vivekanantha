@@ -23,9 +23,22 @@ supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=...
 
 The web app already sends individual WhatsApp messages through `apps/web/src/app/api/whatsapp/route.ts` when those variables exist on the Next.js host. Group messages stay manual.
 
-## Web
+## Web on Vercel
 
-Build and start:
+The Next.js app lives in `apps/web`. `apps/web/vercel.json` selects the Next.js framework, the Singapore region, and the public Supabase URL and publishable key.
+
+1. Import this repository in Vercel.
+2. Set **Root Directory** to `apps/web`. Leave the framework as Next.js. Install and build commands come from `apps/web/vercel.json`.
+3. Add these server environment variables in the Vercel project. Do not prefix them with `NEXT_PUBLIC_`:
+   - `SUPABASE_SERVICE_ROLE_KEY` so admins can create staff logins
+   - `WHATSAPP_TOKEN`
+   - `WHATSAPP_PHONE_NUMBER_ID`
+4. In Supabase Authentication, add the Vercel URL to the site URL and the redirect allow-list.
+5. Deploy.
+
+The public Supabase values are already in `apps/web/vercel.json`. The service role key and WhatsApp token are read only by the server routes in `src/app/api`.
+
+Local production check:
 
 ```bash
 cd apps/web
@@ -33,8 +46,6 @@ npm install
 npm run build
 npm start
 ```
-
-Set the environment variables from `apps/web/.env.example` on the host. Vercel, a Node server, or Docker all work. The app uses the Next.js proxy in `src/proxy.ts` to keep the Supabase session in cookies.
 
 ## Mobile
 

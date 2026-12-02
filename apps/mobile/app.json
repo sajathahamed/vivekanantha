@@ -11,6 +11,7 @@
     },
     "plugins": ["expo-camera"],
     "android": {
+      "package": "com.smarttuition.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
