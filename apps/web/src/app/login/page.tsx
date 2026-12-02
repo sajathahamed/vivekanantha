@@ -12,10 +12,12 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setLoading(true);
+    setFormError(null);
     const supabase = createClient();
     try {
       if (password.length < 8) throw new Error("Use a password of at least 8 characters.");
@@ -28,17 +30,27 @@ export default function LoginPage() {
         });
         if (error) throw error;
         if (!data.session) {
-          toast.success("Account created. Confirm the email, then sign in. The first confirmed user becomes Super Admin.");
+          const message = "Account created. Open the confirmation email, then sign in. The first confirmed user becomes Super Admin. You do not pick a role here.";
+          setFormError(message);
+          toast.success(message);
           setMode("sign-in");
+          setLoading(false);
           return;
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await Promise.race([
+          supabase.auth.signInWithPassword({ email: email.trim(), password }),
+          new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error("Sign-in did not finish. Confirm this email under Supabase Authentication → Users, then try again.")), 20000);
+          }),
+        ]);
         if (error) throw error;
       }
       window.location.assign("/dashboard");
     } catch (error) {
-      toast.error(errorMessage(error));
+      const message = friendlyAuthError(errorMessage(error));
+      setFormError(message);
+      toast.error(message);
       setLoading(false);
     }
   }
@@ -56,8 +68,9 @@ export default function LoginPage() {
         <form onSubmit={(event) => void onSubmit(event)} className="w-full max-w-md space-y-4">
           <div>
             <h2 className="text-2xl font-semibold">{mode === "sign-in" ? "Sign in" : "Create the institute account"}</h2>
-            <p className="mt-1 text-sm text-slate-500">Staff accounts can also be created later by a Super Admin.</p>
+            <p className="mt-1 text-sm text-slate-500">Roles are created by the database. The first confirmed account is Super Admin. Later staff are added from Users.</p>
           </div>
+          {formError ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{formError}</p> : null}
           {mode === "sign-up" ? (
             <Field label="Full name">
               <Input value={fullName} onChange={(event) => setFullName(event.target.value)} required />
@@ -83,4 +96,15 @@ export default function LoginPage() {
       </section>
     </main>
   );
+}
+
+function friendlyAuthError(message: string) {
+  const lower = message.toLowerCase();
+  if (lower.includes("email not confirmed")) {
+    return "This email is not confirmed yet. Open the confirmation link, or in Supabase open Authentication → Users and confirm the account. A role is assigned after that.";
+  }
+  if (lower.includes("invalid login")) {
+    return "Email or password does not match. If this is a new account, confirm the email first.";
+  }
+  return message;
 }

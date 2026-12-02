@@ -70,21 +70,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           window.location.assign("/login");
           return;
         }
-        const { data, error: profileError } = await supabase
-          .from("user_profiles")
-          .select("id, institute_id, role, full_name, phone, is_active")
-          .eq("id", auth.user.id)
-          .single();
+        const loaded = await loadProfile(supabase, auth.user.id);
         if (!active) return;
-        if (profileError || !data) {
-          setError(profileError?.message ?? "Your user profile is not available yet.");
+        if ("error" in loaded) {
+          setError(loaded.error);
           return;
         }
-        setProfile(data as Profile);
+        setProfile(loaded.profile);
         const { data: instituteRow } = await supabase
           .from("institutes")
           .select("name")
-          .eq("id", data.institute_id)
+          .eq("id", loaded.profile.institute_id)
           .single();
         if (active && instituteRow?.name) setInstitute(instituteRow.name);
       } catch (caught) {
@@ -104,10 +100,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (error) {
     return (
       <main className="mx-auto max-w-xl px-6 py-16">
-        <h1 className="text-2xl font-semibold">Database setup is required</h1>
+        <h1 className="text-2xl font-semibold">This account has no role yet</h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">{error}</p>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          Apply the SQL files in <code>supabase/migrations</code> to project <code>aofepbibvmjlyfdrwgjs</code>, in filename order, using the Supabase SQL editor. Then sign in again. The first confirmed user becomes Super Admin.
+          Roles are already defined in the database: Super Admin, Admin, Accountant, Teacher, Attendance staff, and Parent. You do not configure them before login. The first confirmed user becomes Super Admin. If this account was created before the SQL ran, open the Supabase SQL editor and run <code>supabase/migrations/20261202120000_backfill_profiles.sql</code>, then sign in again.
         </p>
       </main>
     );
@@ -176,6 +172,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+}
+
+async function loadProfile(
+  supabase: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<{ profile: Profile } | { error: string }> {
+  const { data, error } = await supabase
+    .from("user_profiles")
+    .select("id, institute_id, role, full_name, phone, is_active")
+    .eq("id", userId)
+    .maybeSingle();
+  if (data) return { profile: data as Profile };
+
+  const repaired = await supabase.rpc("ensure_my_profile");
+  const row = repaired.data && typeof repaired.data === "object" ? (repaired.data as Profile) : null;
+  if (row?.id) return { profile: row };
+
+  const missingTable = error?.code === "PGRST205" || (error?.message ?? "").includes("does not exist");
+  if (missingTable) {
+    return { error: "The database tables are not installed yet. Run every file in supabase/migrations, in filename order, in the Supabase SQL editor." };
+  }
+  return {
+    error: repaired.error?.message ?? error?.message ?? "This login has no profile row, so no role can be loaded.",
+  };
 }
 
 export function useSessionProfile() {
