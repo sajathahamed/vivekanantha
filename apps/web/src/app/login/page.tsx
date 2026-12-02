@@ -1,14 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, Field, Input } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/utils";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,10 +36,9 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
-      router.replace("/dashboard");
+      window.location.assign("/dashboard");
     } catch (error) {
       toast.error(errorMessage(error));
-    } finally {
       setLoading(false);
     }
   }

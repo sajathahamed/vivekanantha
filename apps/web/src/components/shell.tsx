@@ -61,30 +61,40 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const supabase = createClient();
+    let active = true;
     void (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) {
-        router.replace("/login");
-        return;
+      try {
+        const { data: auth, error: authError } = await supabase.auth.getUser();
+        if (!active) return;
+        if (authError || !auth.user) {
+          window.location.assign("/login");
+          return;
+        }
+        const { data, error: profileError } = await supabase
+          .from("user_profiles")
+          .select("id, institute_id, role, full_name, phone, is_active")
+          .eq("id", auth.user.id)
+          .single();
+        if (!active) return;
+        if (profileError || !data) {
+          setError(profileError?.message ?? "Your user profile is not available yet.");
+          return;
+        }
+        setProfile(data as Profile);
+        const { data: instituteRow } = await supabase
+          .from("institutes")
+          .select("name")
+          .eq("id", data.institute_id)
+          .single();
+        if (active && instituteRow?.name) setInstitute(instituteRow.name);
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : "Could not open your workspace.");
       }
-      const { data, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("id, institute_id, role, full_name, phone, is_active")
-        .eq("id", auth.user.id)
-        .single();
-      if (profileError || !data) {
-        setError(profileError?.message ?? "Your user profile is not available yet.");
-        return;
-      }
-      setProfile(data as Profile);
-      const { data: instituteRow } = await supabase
-        .from("institutes")
-        .select("name")
-        .eq("id", data.institute_id)
-        .single();
-      if (instituteRow?.name) setInstitute(instituteRow.name);
     })();
-  }, [router]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function signOut() {
     await createClient().auth.signOut();
